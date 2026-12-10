@@ -25,4 +25,5 @@ cosign sign -y --new-bundle-format=false --use-signing-config=false \
 verify_digest "$IMAGE_REPO" "$digest"
 promote_digest "$IMAGE_REPO" "$digest" testing
 printf 'digest=%s\n' "$digest" >> "${GITHUB_OUTPUT:?}"
+# shellcheck disable=SC2016
 printf '### BlueCosmOS testing\n\n`%s@%s`\n\nCandidate: `%s`. Test in a VM before manually promoting this exact digest to stable.\n' "$IMAGE_REPO" "$digest" "$candidate" >> "${GITHUB_STEP_SUMMARY:?}"
