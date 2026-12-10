@@ -13,6 +13,10 @@ trap 'echo "BlueCosmOS build failed at line $LINENO" >&2' ERR
 if ! command -v dnf5 >/dev/null; then
     rpm-ostree install dnf5 dnf5-plugins
 fi
+
+# Apply official Fedora COSMIC updates before capturing the core package baseline.
+dnf5 -y --refresh --repo=fedora --repo=updates upgrade 'cosmic-*'
+
 # Refuse accidental host kernel or COSMIC package replacement by dependencies.
 base_core=$(rpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep -E '^(kernel(-[^ ]+)?|cosmic-[^ ]+) ' | sort)
 mapfile -t packages < <(sed -E 's/#.*$//;s/^[[:space:]]+//;s/[[:space:]]+$//;/^$/d' /ctx/config/packages.txt)
