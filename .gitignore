@@ -1,0 +1,9 @@
+*.key
+*.pem
+*.iso
+*.qcow2
+*.img
+out/
+output/
+__pycache__/
+.venv/
