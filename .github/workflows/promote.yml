@@ -1,0 +1,54 @@
+name: Promote tested image to stable
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: 'Exact signed digest from the build summary (sha256:...)'
+        required: true
+        type: string
+      tested:
+        description: 'I booted and tested this exact candidate and approve stable promotion'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: bluecosmos-registry
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main' && inputs.tested
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y skopeo podman
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: 'v3.1.5'
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$HOME/.docker"
+          printf '%s' "$GH_TOKEN" | podman login --authfile "$HOME/.docker/config.json" --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+      - name: Verify and promote without rebuilding
+        env:
+          OWNER: ${{ github.repository_owner }}
+          PROMOTE_DIGEST: ${{ inputs.digest }}
+        run: |
+          export IMAGE_REPO="ghcr.io/${OWNER,,}/bluecosmos"
+          export REGISTRY_AUTH_FILE="$HOME/.docker/config.json"
+          bash ci/promote.sh
+      - name: Log out
+        if: always()
+        run: podman logout --authfile "$HOME/.docker/config.json" ghcr.io || true
