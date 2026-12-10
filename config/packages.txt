@@ -1,0 +1,17 @@
+# Keep Fedora responsible for the desktop and the kernel.
+# Add workstation host packages here, one per line; no shell expansion.
+distrobox
+podman
+just
+gum
+jq
+curl
+git
+zstd
+rsync
+fwupd
+libnotify
+python3
+fastfetch
+
+openssl

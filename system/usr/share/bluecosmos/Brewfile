@@ -1,0 +1,8 @@
+# Optional, explicitly invoked via ujust bluecosmos-brew-bundle.
+# No packages are installed into a user's home without consent.
+brew "bat"
+brew "fd"
+brew "ripgrep"
+brew "fzf"
+brew "gh"
+brew "uv"

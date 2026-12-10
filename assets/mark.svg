@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="BlueCosmOS">
+  <defs><linearGradient id="o" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#60d6ff"/><stop offset="1" stop-color="#6573ec"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="#111e38"/>
+  <circle cx="64" cy="64" r="30" fill="none" stroke="url(#o)" stroke-width="12" stroke-dasharray="147 42" transform="rotate(38 64 64)"/>
+  <ellipse cx="64" cy="64" rx="49" ry="17" transform="rotate(-35 64 64)" fill="none" stroke="#a2e9fa" stroke-width="5"/>
+  <circle cx="104" cy="36" r="6" fill="#f4faff"/>
+</svg>

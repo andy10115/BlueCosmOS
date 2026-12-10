@@ -1,0 +1,19 @@
+# Recipe names only; aliases to excluded recipes are also removed.
+# Desktop and distribution-specific state; leave Fedora COSMIC in charge.
+toggle-dinosaurs
+configure-boot-to-windows
+# No Aurora DX images, group policy or rebase helper on this project.
+toggle-devmode
+devmode
+dx-group
+rebase-helper
+switch-stream
+switch-streams
+rollback-helper
+# Aurora's default app set targets a different desktop.
+install-system-flatpaks
+# Requires additional host integrations or makes unwanted network/driver changes.
+toggle-iwd
+toggle-tailscale
+setup-sunshine
+install-opentabletdriver

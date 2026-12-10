@@ -1,0 +1,4 @@
+# Interactive Anaconda installation. No users/passwords, automatic partitioning,
+# kickstart overrides, or destructive unattended disk configuration.
+[customizations.iso]
+volume_id = "BLUECOSMOS"
