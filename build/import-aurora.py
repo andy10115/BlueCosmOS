@@ -25,8 +25,11 @@ def blocks(text):
                 raise ValueError(f'Unexpected indented line: {line.strip()}')
             current[2].extend(pending + [line]); pending = []
             continue
-                # Handle duplicates ourselves rather than inheriting this setting.
-        if line.strip() == 'set allow-duplicate-recipes := true':
+            # The Universal Blue header already supplies these settings.
+        if line.strip() in {
+            'set allow-duplicate-recipes := true',
+            'set ignore-comments := true',
+        }:
             continue
         if line.startswith('['):
             pending.append(line); continue
@@ -83,9 +86,12 @@ def main():
     a = p.parse_args()
     # Query before adding our custom import; never overwrite core RPM recipes.
     core = set(subprocess.check_output(['ujust', '--summary'], text=True).split())
-    files = sorted(a.source.glob('*.just'))
-    if not files or not (a.source/'apps.just').is_file() or not (a.source/'system.just').is_file():
+        # Import recipe collections, not Aurora's top-level Just configuration.
+    files = [a.source / name for name in ('apps.just', 'system.just')]
+    if not all(f.is_file() for f in files):
         raise ValueError('Aurora recipe layout changed')
+    skipped = sorted(f.name for f in a.source.glob('*.just') if f not in files)
+    print(f'Aurora Just files not imported: {skipped}')
     sources = {f.name: f.read_text() for f in files}
     exclusions = {line.split('#', 1)[0].strip() for line in a.exclusions.read_text().splitlines()} - {''}
     result, report = filter_sources(sources, exclusions, core)
