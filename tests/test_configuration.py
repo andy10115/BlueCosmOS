@@ -24,7 +24,6 @@ class ConfigTests(unittest.TestCase):
         self.write('etc/containers/policy.json',json.dumps(self.original))
         self.write('usr/lib/os-release','NAME="Fedora Linux"\nID=fedora\nVERSION_ID=45\nVARIANT_ID=cosmic-atomic\n')
         self.write('etc/rpm-ostreed.conf','[Daemon]\n#AutomaticUpdatePolicy=stage\nIdleExitTimeout=60\n')
-        self.write('usr/lib/uupd/config.json',json.dumps({'modules':{'system':{'enabled':True},'flatpak':{'enabled':True}},'unknown':1}))
     def write(self, name, content):
         p=self.root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content)
     def read(self,name): return (self.root/name).read_text()
@@ -41,13 +40,35 @@ class ConfigTests(unittest.TestCase):
         for s in ['ID=fedora','VERSION_ID=45','VARIANT_ID=cosmic-atomic','NAME="BlueCosmOS"']: self.assertIn(s,osr)
         self.assertIn('IdleExitTimeout=60',self.read('etc/rpm-ostreed.conf'))
         self.assertIn('AutomaticUpdatePolicy=none',self.read('etc/rpm-ostreed.conf'))
-        cfg=json.loads(self.read('usr/lib/uupd/config.json'));self.assertEqual(cfg['unknown'],1);self.assertTrue(cfg['modules']['flatpak']['enabled']);self.assertTrue(cfg['modules']['system']['notify-staged'])
     def test_idempotent(self):
         configure.configure(self.root,REPO,self.key,True)
-        paths=['etc/containers/policy.json','usr/lib/os-release','etc/rpm-ostreed.conf','usr/lib/uupd/config.json']
+        paths=['etc/containers/policy.json','usr/lib/os-release','etc/rpm-ostreed.conf']
         before=[self.read(p) for p in paths]
         configure.configure(self.root,REPO,self.key,True)
         self.assertEqual(before,[self.read(p) for p in paths])
+    def test_uupd_no_config_uses_upstream_defaults(self):
+        configure.configure(self.root, REPO, self.key, True)
+        for path in ('etc/uupd/config.json', 'usr/lib/uupd/config.json'):
+            self.assertFalse((self.root / path).exists())
+
+    def test_uupd_preserves_package_and_user_config(self):
+        # Model the actual upstream configuration schema and both supported paths.
+        package_config = '{"modules":{"system":{"disable":false},"flatpak":{"disable":false}}}\n'
+        user_config = '{"modules":{"brew":{"disable":true}}}\n'
+        for layout in ('etc-only', 'usr-only', 'both'):
+            with self.subTest(layout=layout):
+                etc = self.root / 'etc/uupd/config.json'
+                usr = self.root / 'usr/lib/uupd/config.json'
+                for path in (etc, usr):
+                    path.unlink(missing_ok=True)
+                if layout in ('etc-only', 'both'):
+                    self.write('etc/uupd/config.json', user_config)
+                if layout in ('usr-only', 'both'):
+                    self.write('usr/lib/uupd/config.json', package_config)
+                before = {p: p.read_bytes() if p.exists() else None for p in (etc, usr)}
+                configure.configure(self.root, REPO, self.key, True)
+                self.assertEqual(before, {p: p.read_bytes() if p.exists() else None for p in (etc, usr)})
+
     def test_missing_optional_key(self):
         self.key.unlink(); self.assertFalse(configure.trust(self.root,REPO,self.key,False))
         self.assertEqual(json.loads(self.read('etc/containers/policy.json')),self.original)
