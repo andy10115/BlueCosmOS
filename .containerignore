@@ -1,0 +1,13 @@
+.git
+.github
+out
+output
+__pycache__
+**/__pycache__
+*.key
+**/*.key
+*.pem
+**/*.pem
+*.qcow2
+*.iso
+*.img
