@@ -1,0 +1,130 @@
+name: Build BlueCosmOS
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '27 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Shared with promotion and installer builds. GitHub may replace pending jobs;
+# never cancel an in-progress push/promotion/ISO. PRs have isolated groups.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('bluecosmos-pr-{0}', github.event.pull_request.number) || 'bluecosmos-registry' }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Static and simulated tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-yaml shellcheck
+          python3 -m unittest discover -s tests -v
+          shellcheck -x build/*.sh ci/*.sh
+  pr-build:
+    if: github.event_name == 'pull_request'
+    needs: validate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+    env:
+      LOCAL_IMAGE: localhost/bluecosmos:ci
+      REQUIRE_SIGNING_KEY: '0'
+      ENABLE_CODECS: ${{ vars.ENABLE_CODECS || '0' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Compute registry name and check prerequisites
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "IMAGE_REPO=ghcr.io/${OWNER,,}/bluecosmos" >> "$GITHUB_ENV"
+          if [[ "$REQUIRE_SIGNING_KEY" == 1 ]]; then
+            test -s cosign.pub || { echo 'Commit cosign.pub before publishing (README).'; exit 1; }
+            openssl pkey -pubin -in cosign.pub -noout
+          fi
+      - name: Maximize build space
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+        with:
+          remove-codeql: true
+      - name: Install container tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman skopeo python3-yaml
+          df -h
+          podman --version
+          skopeo --version
+      - name: Build and smoke test
+        run: bash ci/build-image.sh
+  build:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      packages: write
+    env:
+      LOCAL_IMAGE: localhost/bluecosmos:ci
+      REQUIRE_SIGNING_KEY: '1'
+      ENABLE_CODECS: ${{ vars.ENABLE_CODECS || '0' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Compute registry name and check prerequisites
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "IMAGE_REPO=ghcr.io/${OWNER,,}/bluecosmos" >> "$GITHUB_ENV"
+          if [[ "$REQUIRE_SIGNING_KEY" == 1 ]]; then
+            test -s cosign.pub || { echo 'Commit cosign.pub before publishing (README).'; exit 1; }
+            openssl pkey -pubin -in cosign.pub -noout
+          fi
+      - name: Maximize build space
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+        with:
+          remove-codeql: true
+      - name: Install container tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman skopeo python3-yaml
+          df -h
+          podman --version
+          skopeo --version
+      - name: Build and smoke test
+        run: bash ci/build-image.sh
+      - name: Install Cosign
+        if: env.REQUIRE_SIGNING_KEY == '1'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: 'v3.1.5'
+      - name: Log in to GHCR
+        if: env.REQUIRE_SIGNING_KEY == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$HOME/.docker"
+          printf '%s' "$GH_TOKEN" | podman login --authfile "$HOME/.docker/config.json" --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+      - name: Sign candidate and advance testing
+        if: env.REQUIRE_SIGNING_KEY == '1'
+        id: publish
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+          COSIGN_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          export REGISTRY_AUTH_FILE="$HOME/.docker/config.json"
+          bash ci/publish.sh
+      - name: Log out
+        if: always() && env.REQUIRE_SIGNING_KEY == '1'
+        run: podman logout --authfile "$HOME/.docker/config.json" ghcr.io || true
