@@ -78,12 +78,7 @@ def configure(root: Path, image: str, key: Path, required: bool):
         text = '[Daemon]\n' + text
     text = text.replace('[Daemon]', '[Daemon]\nAutomaticUpdatePolicy=none', 1)
     atomic_write(p, text)
-    # The upstream default config is used as the base, retaining new options.
-    p = root / 'usr/lib/uupd/config.json'
-    cfg = json.loads(p.read_text())
-    cfg.setdefault('modules', {}).setdefault('system', {})['notify-staged'] = True
-    # Hardware checks remain enabled; firmware is not flashed automatically.
-    atomic_write(p, json.dumps(cfg, indent=2) + '\n')
+    # Leave uupd configuration to its upstream package and built-in defaults.
 
 
 if __name__ == '__main__':
