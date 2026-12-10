@@ -25,6 +25,9 @@ def blocks(text):
                 raise ValueError(f'Unexpected indented line: {line.strip()}')
             current[2].extend(pending + [line]); pending = []
             continue
+                # Handle duplicates ourselves rather than inheriting this setting.
+        if line.strip() == 'set allow-duplicate-recipes := true':
+            continue
         if line.startswith('['):
             pending.append(line); continue
         a = ALIAS.match(line.rstrip())
